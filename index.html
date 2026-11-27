@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foco Bolex protótipo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool for the field, quiet and exact
+   IDEA the engraved focus and aperture rings of a C-mount lens, plus the X-700 split-image circle
+   PICTURE the viewfinder with split circle, and a live engraved ring scale under it
+   COLOUR graphite ground, chrome-white ink, tally-light red accent; white ground in light theme
+   TYPE Barlow Semi Condensed (lens engraving) + Inter
+   LAYOUT one phone-width column: profile chips, viewfinder, readout, ring, controls, tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f1,#121212);--panel:light-dark(#ffffff,#1c1c1d);--line:light-dark(#dcd9d4,#2e2e30);--ink:light-dark(#141414,#f1efe9);--mute:light-dark(#6a6763,#9a978f);--acc:#ff4b33;--ok:light-dark(#141414,#f1efe9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.app{max-width:460px;margin:0 auto;padding:12px 16px 96px}
+.eng{font-family:"Barlow Semi Condensed",Inter,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:4px 0 12px}
+h1{font:700 28px/1.05 "Barlow Semi Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+.note{font-size:13px;color:var(--mute)}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.chip{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.chip span{font-size:13px;color:var(--mute)}
+.chip select{font:600 16px "Barlow Semi Condensed",sans-serif;color:var(--ink);background:transparent;border:0;padding:0;appearance:none;-webkit-appearance:none;width:100%;min-height:24px}
+.chip select:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.view{display:none}.view.on{display:block}
+.vf{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#000}
+.vf canvas{position:absolute;inset:0;width:100%;height:100%}
+.vfbar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;justify-content:space-between}
+.pill{font:600 14px Inter,sans-serif;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer}
+.pill.on{background:var(--acc);border-color:var(--acc)}
+.pill.file{display:flex;align-items:center}
+.pill.file input{display:none}
+.read{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:14px 0 4px}
+.big{font:700 clamp(44px,13vw,60px)/1 "Barlow Semi Condensed",sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.big small{font-size:.45em;font-weight:600;color:var(--mute);margin-left:4px}
+.status{text-align:right;font-weight:600}
+.status.bad{color:var(--acc)}
+.hint{color:var(--mute);font-size:15px;margin:0 0 10px}
+.ring{position:relative;height:74px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.lab{font-size:14px;color:var(--mute)}
+.val{font:600 18px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+input[type=range]{width:100%;height:44px;background:transparent;-webkit-appearance:none;appearance:none;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:4px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--ink);margin-top:-11px;border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:4px}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+.stops{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;scroll-snap-type:x mandatory}
+.stops button{flex:none;scroll-snap-align:start;font:600 17px "Barlow Semi Condensed",sans-serif;min-width:52px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.stops button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stops button.rec{border-color:var(--acc)}
+.dof{position:relative;height:28px;margin:6px 0 2px;border-radius:6px;background:var(--bg)}
+.dof i{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 22%,transparent);border-radius:6px}
+.dof b{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--acc);border-radius:2px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.meter{position:relative;height:40px;margin-top:6px}
+.meter .sc{position:absolute;left:0;right:0;top:18px;height:2px;background:var(--line)}
+.meter .tk{position:absolute;top:10px;width:1px;height:18px;background:var(--mute);font:500 13px Inter;color:var(--mute)}
+.meter .tk span{position:absolute;top:20px;left:-10px;width:20px;text-align:center}
+.meter .nd{position:absolute;top:6px;width:4px;height:26px;margin-left:-2px;background:var(--acc);border-radius:2px;transition:left .25s}
+.warn{color:var(--acc);font-weight:600;font-size:15px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:500}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--ink)}
+nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+nav div{max-width:460px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+nav button{font:600 16px Inter,sans-serif;min-height:44px;border-radius:12px;border:0;background:transparent;color:var(--mute);cursor:pointer}
+nav button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+@media(prefers-reduced-motion:reduce){.meter .nd{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Foco Bolex</h1><span class="note">Protótipo: distância e luz simuladas</span></header>
+  <div class="chips">
+    <label class="chip"><span>Câmera</span><select id="cam"></select></label>
+    <label class="chip"><span>Lente</span><select id="lens"></select></label>
+    <label class="chip"><span>Filme</span><select id="film"></select></label>
+    <label class="chip"><span>fps</span><select id="fps"></select></label>
+  </div>
+
+  <section class="view on" id="v-foco">
+    <div class="vf"><canvas id="cv"></canvas>
+      <div class="vfbar">
+        <button class="pill" id="b-loupe">Lupa 4×</button>
+        <button class="pill" id="b-peak">Peaking</button>
+        <label class="pill file">Foto<input type="file" id="photo" accept="image/*" capture="environment"></label>
+        <button class="pill" id="b-live">Ao vivo</button>
+      </div>
+    </div>
+    <div class="read"><div class="big eng" id="dist">2,37<small>m</small></div><div class="status" id="st">No foco</div></div>
+    <p class="hint" id="hint">Gire para entre 2 e 3, um terço depois do 2</p>
+    <div class="ring"><svg id="ring"></svg></div>
+    <div class="card">
+      <div class="row"><span class="lab">Distância medida (simula o LiDAR)</span><span class="val" id="mv">2,37 m</span></div>
+      <input type="range" id="meas" min="0" max="1000" aria-label="Distância medida">
+      <div class="row"><span class="lab">Marcado no anel da lente</span><span class="val" id="sv">2,00 m</span></div>
+      <input type="range" id="set" min="0" max="1000" aria-label="Distância marcada no anel">
+      <div class="btns"><button class="btn pri" id="b-match">Marcar a medida</button><button class="btn" id="b-hyper">Hiperfocal</button></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lab">Abertura</span><span class="val" id="dofv">1,64 – 2,57 m</span></div>
+      <div class="stops" id="stops"></div>
+      <div class="dof" id="dofbar"><i id="dofi"></i><b id="dofb"></b></div>
+      <div class="row note"><span id="dofnote">Zona nítida 0,93 m</span><span id="hypv">Hiperfocal 8,9 m</span></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-luz">
+    <div class="card">
+      <div class="row"><span class="lab">Abertura recomendada</span><span class="lab" id="tline">1/45 s · EI 50</span></div>
+      <div class="big eng" id="rec">f/19</div>
+      <p class="hint" id="rech">Entre f/16 e f/22</p>
+      <div class="meter" id="meter"></div>
+      <div class="row" style="margin-top:22px"><span class="lab">Na lente agora</span><span class="val" id="cur">f/16 · +0,5 stop</span></div>
+      <div class="warn" id="lwarn"></div>
+      <div class="btns" style="margin-top:10px"><button class="btn pri" id="b-use">Usar a recomendada</button></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lab">Luz medida, ponto central (simulada)</span><span class="val" id="evv">EV 15</span></div>
+      <input type="range" id="ev" min="2" max="17" step="0.5" aria-label="EV medido">
+      <div class="btns" id="evp"></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lab">Fonte de luz</span>
+        <div class="btns"><button class="btn" data-src="D">Sol</button><button class="btn" data-src="T">Tungstênio</button></div></div>
+      <div class="row" style="margin-top:8px"><span class="lab">Obturador</span><span class="val"><input id="shut" type="number" min="90" max="230" step="5" style="width:72px;font:600 16px Inter;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px"> °</span></div>
+      <div class="row" style="margin-top:8px"><span class="lab">Ajuste de calibração</span><span class="val"><input id="cal" type="number" min="-3" max="3" step="0.3" style="width:72px;font:600 16px Inter;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px"> stops</span></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-rolo">
+    <div class="card">
+      <div class="row"><span class="lab">Resta no rolo</span><span class="lab" id="rtot">100 pés</span></div>
+      <div class="big eng" id="rem">1:48</div>
+      <div class="bar"><i id="rbar"></i></div>
+      <div class="row"><span class="lab">Usado</span><span class="val" id="usedv">35 pés</span></div>
+      <input type="range" id="used" min="0" max="100" aria-label="Filme usado">
+      <div class="btns"><button class="btn pri" id="b-log">Salvar plano</button><button class="btn" id="b-new">Rolo novo</button></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lab">Diário de planos</span><span class="note">Exemplos marcados *</span></div>
+      <table><thead><tr><th>#</th><th>Lente</th><th>Dist.</th><th>Diaf.</th><th>fps</th></tr></thead><tbody id="log"></tbody></table>
+    </div>
+  </section>
+</div>
+<nav><div><button class="on" data-v="foco">Foco</button><button data-v="luz">Luz</button><button data-v="rolo">Rolo</button></div></nav>
+
+<script>
+{
+const CAMS={
+  h16:{name:"Bolex H16",w:10.26,c:0.025,shut:190,ft:100,fpf:40,fps:[12,16,18,24,32,48,64],
+    lenses:[{f:16,max:1.8,min:0.4,marks:[0.4,0.5,0.7,1,1.5,2,3,5,Infinity]},
+            {f:25,max:1.4,min:0.45,marks:[0.45,0.6,0.8,1,1.2,1.5,2,3,5,10,Infinity]},
+            {f:75,max:1.9,min:1.5,marks:[1.5,2,2.5,3,4,5,7,10,20,Infinity]}]},
+  s8:{name:"Super 8",w:5.79,c:0.013,shut:150,ft:50,fpf:72,fps:[18,24],
+    lenses:[{f:8,max:1.8,min:1,marks:[1,1.5,2,3,5,Infinity]},{f:13,max:1.8,min:1,marks:[1,1.5,2,3,5,10,Infinity]},
+            {f:25,max:1.8,min:1.2,marks:[1.2,1.5,2,3,5,10,Infinity]},{f:40,max:1.8,min:1.5,marks:[1.5,2,3,5,10,Infinity]}]}};
+const FILMS=[{n:"Vision3 50D",D:50,T:12},{n:"Vision3 250D",D:250,T:64},{n:"Vision3 200T",D:125,T:200},{n:"Vision3 500T",D:320,T:500},{n:"Ektachrome 100D",D:100,T:25},{n:"Tri-X",D:200,T:160},{n:"Double-X",D:250,T:200}];
+const STOPS=[1.4,1.8,1.9,2,2.8,4,5.6,8,11,16,22];
+const FULL=[1.4,2,2.8,4,5.6,8,11,16,22];
+const PHONE_HFOV=69*Math.PI/180;
+const $=id=>document.getElementById(id);
+let S={cam:"h16",lens:1,film:0,fps:24,meas:2.37,set:2,N:2.8,ev:15,src:"D",cal:0,used:35,loupe:false,peak:false,
+  log:[{l:"16mm",d:"3,0 m",n:"f/8",fps:24,ex:1},{l:"25mm",d:"1,8 m",n:"f/4",fps:24,ex:1},{l:"75mm",d:"4,5 m",n:"f/5.6",fps:18,ex:1}],shut:null};
+try{const s=JSON.parse(localStorage.getItem("focobolex")||"null");if(s)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("focobolex",JSON.stringify(S))}catch(e){}};
+const cam=()=>CAMS[S.cam], lens=()=>cam().lenses[Math.min(S.lens,cam().lenses.length-1)];
+const fmt=(x,d=2)=>x===Infinity?"∞":x.toFixed(d).replace(".",",");
+const fN=n=>"f/"+(Math.round(n*10)/10).toString();
+const shut=()=>S.shut||cam().shut;
+// slider mapping: position in 1/d space, from lens minimum to ∞
+const toPos=d=>{const m=lens().min;return Math.round(1000*(1-m/Math.max(d,m)))};
+const fromPos=p=>{const m=lens().min;const t=p/1000;return t>=0.999?60:m/(1-t)};
+function dof(s){const f=lens().f,c=cam().c,N=S.N,H=f*f/(N*c)+f,sm=s*1000;
+  const near=sm*(H-f)/(H+sm-2*f)/1000, far=sm<H?sm*(H-f)/(H-sm)/1000:Infinity;return{near,far,H:H/1000}}
+function fillSelects(){
+  $("cam").innerHTML=Object.entries(CAMS).map(([k,c])=>`<option value="${k}">${c.name==="Bolex H16"?"H16":"S8"}</option>`).join("");
+  $("cam").value=S.cam;
+  $("lens").innerHTML=cam().lenses.map((l,i)=>`<option value="${i}">${l.f}mm</option>`).join("");
+  if(S.lens>=cam().lenses.length)S.lens=0;$("lens").value=S.lens;
+  $("film").innerHTML=FILMS.map((f,i)=>`<option value="${i}">${f.n.replace("Vision3 ","")}</option>`).join("");$("film").value=S.film;
+  if(!cam().fps.includes(+S.fps))S.fps=cam().fps.includes(24)?24:cam().fps[0];
+  $("fps").innerHTML=cam().fps.map(f=>`<option>${f}</option>`).join("");$("fps").value=S.fps;
+}
+function stopsFor(){const mx=lens().max;return STOPS.filter(n=>n>=mx&&(n===mx||FULL.includes(n)))}
+function ringSVG(){
+  const s=$("ring"),W=s.clientWidth,H=s.clientHeight,m=lens().min,pad=28;
+  const x=d=>pad+(W-2*pad)*(d===Infinity?1:1-m/d);
+  const D=dof(S.set);let h=`<rect x="${x(D.near)}" y="10" width="${Math.max(2,x(D.far)-x(D.near))}" height="12" rx="6" fill="var(--line)"/>`;
+  lens().marks.forEach(d=>{const X=x(d);h+=`<line x1="${X}" x2="${X}" y1="28" y2="40" stroke="var(--ink)" stroke-width="1.5"/><text x="${X}" y="60" text-anchor="middle" font-family="Barlow Semi Condensed" font-weight="600" font-size="16" fill="var(--ink)">${d===Infinity?"∞":String(d).replace(".",",")}</text>`});
+  for(let i=0;i<=40;i++){const X=pad+(W-2*pad)*i/40;h+=`<line x1="${X}" x2="${X}" y1="28" y2="33" stroke="var(--mute)" stroke-width="1"/>`}
+  const X=x(Math.min(S.meas,1e9));h+=`<path d="M${X-7} 2 L${X+7} 2 L${X} 14 Z" fill="var(--acc)"/><line x1="${X}" x2="${X}" y1="12" y2="40" stroke="var(--acc)" stroke-width="2.5"/>`;
+  s.innerHTML=h;
+}
+function hintText(d){const mk=lens().marks;if(d>=mk[mk.length-2]*1.6)return "Gire até o ∞ (infinito)";
+  for(let i=0;i<mk.length-1;i++){const a=mk[i],b=mk[i+1];if(d>=a&&d<=b){
+    const t=(1/a-1/d)/(1/a-1/b);const A=fmt(a,a%1?1:0),B=b===Infinity?"∞":fmt(b,b%1?1:0);
+    if(t<.12)return `Gire para o ${A}`; if(t>.88)return `Gire para o ${B}`;
+    const fr=t<.42?"um terço depois do":t<.58?"no meio, depois do":"dois terços depois do";
+    return `Gire para entre ${A} e ${B}, ${fr} ${A}`}}
+  return `Mais perto que o mínimo da lente (${fmt(mk[0],1)} m)`}
+// ---------- viewfinder ----------
+const cv=$("cv"),ctx=cv.getContext("2d",{willReadFrequently:true});
+let srcImg=null,video=null,raf=0;
+const scene=document.createElement("canvas");
+function drawScene(){const w=scene.width=1200,h=scene.height=900,g=scene.getContext("2d");
+  const bg=g.createLinearGradient(0,0,0,h);bg.addColorStop(0,"#3d3a36");bg.addColorStop(1,"#1d1b19");g.fillStyle=bg;g.fillRect(0,0,w,h);
+  g.fillStyle="#57524b";for(let i=0;i<6;i++)g.fillRect(80+i*190,120,120,260);
+  g.fillStyle="#2a2724";g.fillRect(0,640,w,260);
+  g.save();g.translate(600,470);g.rotate(-0.06);
+  g.fillStyle="#111";g.fillRect(-230,-60,460,230);
+  g.fillStyle="#f4f1ea";g.font="600 44px sans-serif";g.fillText("CENA 4  TAKE 2",-200,40);g.fillRect(-200,70,400,4);g.fillText("BOLEX H16",-200,140);
+  g.save();g.translate(-230,-60);g.rotate(-0.25);g.fillStyle="#111";g.fillRect(0,-70,460,64);
+  for(let i=0;i<7;i++){g.fillStyle="#f4f1ea";g.beginPath();g.moveTo(10+i*66,-70);g.lineTo(44+i*66,-70);g.lineTo(24+i*66,-6);g.lineTo(-10+i*66,-6);g.fill()}
+  g.restore();g.restore();}
+drawScene();
+function source(){if(video&&video.readyState>=2)return video;return srcImg||scene}
+function render(){
+  const r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const s=source(),sw=s.videoWidth||s.naturalWidth||s.width,sh=s.videoHeight||s.naturalHeight||s.height;
+  let sc=Math.max(W/sw,H/sh);if(S.loupe)sc*=4;const dw=sw*sc,dh=sh*sc,ox=(W-dw)/2,oy=(H-dh)/2;
+  ctx.clearRect(0,0,W,H);ctx.drawImage(s,ox,oy,dw,dh);
+  if(S.peak)peaking(W,H);
+  const cx=W/2,cy=H/2,R=Math.min(W,H)*0.16;
+  if(!S.loupe){
+    // frame lines of the cine lens on the phone's view
+    const fw=Math.tan(Math.atan(cam().w/2/lens().f))/Math.tan(PHONE_HFOV/2),bw=Math.min(W*0.98,W*fw),bh=bw*0.73;
+    ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.5*dpr;ctx.setLineDash([10*dpr,6*dpr]);ctx.strokeRect(cx-bw/2,cy-bh/2,bw,bh);ctx.setLineDash([]);
+    ctx.fillStyle="rgba(255,255,255,.9)";ctx.font=`600 ${13*dpr}px Inter`;ctx.fillText(`${lens().f}mm`,cx-bw/2+6*dpr,cy-bh/2+18*dpr);
+    // split image: top half shifted by focus error
+    const e=err(),dx=Math.max(-1,Math.min(1,e/3))*R*0.7;
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,Math.PI,0);ctx.closePath();ctx.clip();ctx.drawImage(s,ox+dx,oy,dw,dh);ctx.restore();
+    ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI);ctx.closePath();ctx.clip();ctx.drawImage(s,ox-dx,oy,dw,dh);ctx.restore();
+    const ok=Math.abs(e)<1;ctx.strokeStyle=ok?"#fff":"#ff4b33";ctx.lineWidth=2*dpr;
+    ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.stroke();
+  }else{ctx.strokeStyle="#fff";ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.moveTo(cx-14*dpr,cy);ctx.lineTo(cx+14*dpr,cy);ctx.moveTo(cx,cy-14*dpr);ctx.lineTo(cx,cy+14*dpr);ctx.stroke()}
+  if(video)raf=requestAnimationFrame(render);
+}
+function peaking(W,H){const sw=Math.min(320,W),sh=Math.round(sw*H/W),t=document.createElement("canvas");t.width=sw;t.height=sh;
+  const g=t.getContext("2d",{willReadFrequently:true});g.drawImage(cv,0,0,sw,sh);const d=g.getImageData(0,0,sw,sh),p=d.data,L=new Float32Array(sw*sh);
+  for(let i=0;i<sw*sh;i++)L[i]=p[i*4]*.3+p[i*4+1]*.59+p[i*4+2]*.11;
+  const o=g.createImageData(sw,sh),q=o.data;
+  for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;
+    const gx=L[i+1]-L[i-1]+.5*(L[i-sw+1]-L[i-sw-1]+L[i+sw+1]-L[i+sw-1]),gy=L[i+sw]-L[i-sw]+.5*(L[i+sw-1]-L[i-sw-1]+L[i+sw+1]-L[i-sw+1]);
+    if(gx*gx+gy*gy>5200){q[i*4]=255;q[i*4+1]=60;q[i*4+2]=40;q[i*4+3]=255}}
+  g.putImageData(o,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(t,0,0,W,H);ctx.imageSmoothingEnabled=true}
+// focus error in units of half the depth of field (in 1/d space)
+function err(){const D=dof(S.set),tol=(1/D.near-(D.far===Infinity?0:1/D.far))/2;return (1/S.set-1/S.meas)/tol}
+// ---------- light ----------
+function exposure(){const t=(shut()/360)/S.fps,f=FILMS[S.film],EI=S.src==="D"?f.D:f.T,ev=S.ev+S.cal;
+  return{t,EI,N:Math.sqrt(t*2**ev*EI/100),filter:S.src==="D"?(f.T>f.D?"85":null):(f.D>f.T?"80A":null)}}
+// ---------- update ----------
+function update(){
+  const D=dof(S.set),e=err();
+  $("dist").innerHTML=`${fmt(S.meas,S.meas<10?2:1)}<small>m</small>`;
+  $("mv").textContent=fmt(S.meas)+" m";$("sv").textContent=S.set>=50?"∞":fmt(S.set)+" m";
+  $("meas").value=toPos(S.meas);$("set").value=toPos(S.set);
+  const st=$("st");st.className="status"+(Math.abs(e)<1?"":" bad");
+  st.textContent=Math.abs(e)<1?"No foco":e>0?"Anel perto demais":"Anel longe demais";
+  $("hint").textContent=hintText(S.meas);
+  $("stops").innerHTML=stopsFor().map(n=>`<button data-n="${n}" class="${n===S.N?"on":""}${Math.abs(Math.log2(n*n/exposure().N**2))<.5?" rec":""}">${fN(n)}</button>`).join("");
+  $("dofv").textContent=`${fmt(D.near)} – ${D.far===Infinity?"∞":fmt(D.far)+" m"}`;
+  $("dofnote").textContent=D.far===Infinity?"Zona nítida até o infinito":`Zona nítida ${fmt(D.far-D.near)} m`;
+  $("hypv").textContent=`Hiperfocal ${fmt(D.H,1)} m`;
+  const sc=d=>Math.min(100,100*(1-lens().min/Math.max(d,lens().min)));
+  $("dofi").style.left=sc(D.near)+"%";$("dofi").style.width=Math.max(1,(D.far===Infinity?100:sc(D.far))-sc(D.near))+"%";$("dofb").style.left=sc(S.meas)+"%";
+  // light
+  const X=exposure();$("tline").textContent=`1/${Math.round(1/X.t)} s · EI ${X.EI}`;$("rec").textContent=fN(X.N);
+  const lo=[...FULL].reverse().find(n=>n<=X.N),hi=FULL.find(n=>n>=X.N);
+  $("rech").textContent=X.N>22?"Mais fechado que f/22":X.N<lens().max?`Mais aberto que o máximo da lente (${fN(lens().max)})`:lo===hi?"Exato num stop cheio":`Entre ${fN(lo)} e ${fN(hi)}`;
+  const diff=Math.log2(X.N**2/S.N**2);
+  $("cur").textContent=`${fN(S.N)} · ${Math.abs(diff)<.15?"exposição correta":(diff>0?"+":"−")+fmt(Math.abs(diff),1)+(diff>0?" stop sobre":" stop sub")}`;
+  $("meter").innerHTML='<div class="sc"></div>'+[-3,-2,-1,0,1,2,3].map(k=>`<div class="tk" style="left:${(k+3)/6*100}%"><span>${k>0?"+"+k:k}</span></div>`).join("")+`<div class="nd" style="left:${(Math.max(-3,Math.min(3,diff))+3)/6*100}%"></div>`;
+  const w=[];if(X.filter)w.push(`Use filtro ${X.filter} (já contado no EI)`);if(X.N>22)w.push(`Luz demais: ND de ${fmt(Math.log2(X.N**2/484),1)} stops`);
+  if(X.N<lens().max)w.push(`Falta ${fmt(Math.log2(lens().max**2/X.N**2),1)} stop: filme mais rápido ou menos fps`);$("lwarn").textContent=w.join(" · ");
+  $("evv").textContent="EV "+fmt(S.ev,1).replace(",0","");$("ev").value=S.ev;$("shut").value=shut();$("cal").value=S.cal;
+  document.querySelectorAll("[data-src]").forEach(b=>b.classList.toggle("pri",b.dataset.src===S.src));
+  // roll
+  const C=cam(),usedF=Math.min(S.used,C.ft),remS=(C.ft-usedF)*C.fpf/S.fps;
+  $("used").max=C.ft;$("used").value=usedF;$("usedv").textContent=usedF+" pés";$("rtot").textContent=`${C.ft} pés · ${C.ft*C.fpf} quadros`;
+  $("rem").textContent=`${Math.floor(remS/60)}:${String(Math.round(remS%60)).padStart(2,"0")}`;$("rbar").style.width=(100*(C.ft-usedF)/C.ft)+"%";
+  $("log").innerHTML=S.log.map((r,i)=>`<tr><td>${i+1}${r.ex?"*":""}</td><td>${r.l}</td><td class="n">${r.d}</td><td class="n">${r.n}</td><td class="n">${r.fps}</td></tr>`).join("");
+  $("b-loupe").classList.toggle("on",S.loupe);$("b-peak").classList.toggle("on",S.peak);
+  ringSVG();if(!video)render();save();
+}
+// ---------- events ----------
+fillSelects();
+$("evp").innerHTML=[["Interior",7],["Sombra",12],["Nublado",13],["Sol",15]].map(([n,v])=>`<button class="btn" data-ev="${v}">${n}</button>`).join("");
+$("cam").onchange=e=>{S.cam=e.target.value;S.lens=0;S.shut=null;fillSelects();if(!stopsFor().includes(S.N))S.N=stopsFor()[2];update()};
+$("lens").onchange=e=>{S.lens=+e.target.value;if(!stopsFor().includes(S.N))S.N=stopsFor()[1];S.meas=Math.max(S.meas,lens().min);S.set=Math.max(S.set,lens().min);update()};
+$("film").onchange=e=>{S.film=+e.target.value;update()};
+$("fps").onchange=e=>{S.fps=+e.target.value;update()};
+$("meas").oninput=e=>{S.meas=fromPos(+e.target.value);update()};
+$("set").oninput=e=>{S.set=fromPos(+e.target.value);update()};
+$("b-match").onclick=()=>{S.set=S.meas;update()};
+$("b-hyper").onclick=()=>{S.set=Math.max(lens().min,dof(S.set).H);update()};
+$("stops").onclick=e=>{const b=e.target.closest("button");if(b){S.N=+b.dataset.n;update()}};
+$("ev").oninput=e=>{S.ev=+e.target.value;update()};
+$("evp").onclick=e=>{const b=e.target.closest("button");if(b){S.ev=+b.dataset.ev;update()}};
+document.querySelectorAll("[data-src]").forEach(b=>b.onclick=()=>{S.src=b.dataset.src;update()});
+$("shut").onchange=e=>{const v=+e.target.value;S.shut=v>=60&&v<=240?v:null;update()};
+$("cal").onchange=e=>{S.cal=Math.max(-3,Math.min(3,+e.target.value||0));update()};
+$("b-use").onclick=()=>{const X=exposure().N,st=stopsFor();S.N=st.reduce((a,b)=>Math.abs(Math.log2(b/X))<Math.abs(Math.log2(a/X))?b:a);update()};
+$("used").oninput=e=>{S.used=+e.target.value;update()};
+$("b-new").onclick=()=>{S.used=0;update()};
+$("b-log").onclick=()=>{S.log=S.log.filter(r=>!r.ex);S.log.push({l:lens().f+"mm",d:S.set>=50?"∞":fmt(S.set,1)+" m",n:fN(S.N),fps:S.fps});update()};
+$("b-loupe").onclick=()=>{S.loupe=!S.loupe;update()};
+$("b-peak").onclick=()=>{S.peak=!S.peak;update()};
+$("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{srcImg=im;stopVideo();render()};im.src=URL.createObjectURL(f)};
+function stopVideo(){if(video){video.srcObject&&video.srcObject.getTracks().forEach(t=>t.stop());video=null;cancelAnimationFrame(raf);$("b-live").classList.remove("on")}}
+$("b-live").onclick=async()=>{if(video){stopVideo();render();return}
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    video=document.createElement("video");video.playsInline=true;video.muted=true;video.srcObject=st;await video.play();$("b-live").classList.add("on");render()}
+  catch(err){$("hint").textContent="Câmera ao vivo bloqueada aqui. Use o botão Foto, ou abra o arquivo direto no Safari."}};
+document.querySelector("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));update()};
+const ro=new ResizeObserver(()=>{ringSVG();if(!video)render()});ro.observe(document.querySelector(".app"));
+update();
+}
+</script>
+</body>
+</html>
