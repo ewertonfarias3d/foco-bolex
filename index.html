@@ -31,6 +31,9 @@ h1{font:700 28px/1.05 "Barlow Semi Condensed",sans-serif;letter-spacing:-.01em;m
 .view{display:none}.view.on{display:block}
 .vf{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#000}
 .vf canvas{position:absolute;inset:0;width:100%;height:100%}
+#cv{transform:scale(1.04)}
+.af{position:absolute;top:8px;right:8px;font:600 13px Inter;color:#fff;background:rgba(0,0,0,.55);border-radius:999px;padding:4px 10px;display:none}
+.ring{touch-action:none;cursor:ew-resize}
 .vfbar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;justify-content:space-between}
 .pill{font:600 14px Inter,sans-serif;color:#fff;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer}
 .pill.on{background:var(--acc);border-color:var(--acc)}
@@ -93,9 +96,9 @@ nav button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(
   </div>
 
   <section class="view on" id="v-foco">
-    <div class="vf"><canvas id="cv"></canvas>
+    <div class="vf"><canvas id="cv"></canvas><canvas id="sp"></canvas><span class="af" id="af"></span>
       <div class="vfbar">
-        <button class="pill" id="b-loupe">Lupa 4×</button>
+        <button class="pill" id="b-loupe">Lupa 1×</button>
         <button class="pill" id="b-peak">Peaking</button>
         <label class="pill file">Foto<input type="file" id="photo" accept="image/*" capture="environment"></label>
         <button class="pill" id="b-live">Ao vivo</button>
@@ -103,7 +106,8 @@ nav button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(
     </div>
     <div class="read"><div class="big eng" id="dist">2,37<small>m</small></div><div class="status" id="st">No foco</div></div>
     <p class="hint" id="hint">Gire para entre 2 e 3, um terço depois do 2</p>
-    <div class="ring"><svg id="ring"></svg></div>
+    <div class="ring" id="ringbox"><svg id="ring"></svg></div>
+    <p class="note" style="margin:-6px 0 12px">Arraste na escala para girar o anel. A linha vermelha é o assunto.</p>
     <div class="card">
       <div class="row"><span class="lab">Distância medida (simula o LiDAR)</span><span class="val" id="mv">2,37 m</span></div>
       <input type="range" id="meas" min="0" max="1000" aria-label="Distância medida">
@@ -176,7 +180,7 @@ const PHONE_HFOV=69*Math.PI/180;
 const $=id=>document.getElementById(id);
 let S={cam:"h16",lens:1,film:0,fps:24,meas:2.37,set:2,N:2.8,ev:15,src:"D",cal:0,used:35,loupe:false,peak:false,
   log:[{l:"16mm",d:"3,0 m",n:"f/8",fps:24,ex:1},{l:"25mm",d:"1,8 m",n:"f/4",fps:24,ex:1},{l:"75mm",d:"4,5 m",n:"f/5.6",fps:18,ex:1}],shut:null};
-try{const s=JSON.parse(localStorage.getItem("focobolex")||"null");if(s)S=Object.assign(S,s)}catch(e){}
+try{const s=JSON.parse(localStorage.getItem("focobolex")||"null");if(s)S=Object.assign(S,s);S.loupe=0}catch(e){}
 const save=()=>{try{localStorage.setItem("focobolex",JSON.stringify(S))}catch(e){}};
 const cam=()=>CAMS[S.cam], lens=()=>cam().lenses[Math.min(S.lens,cam().lenses.length-1)];
 const fmt=(x,d=2)=>x===Infinity?"∞":x.toFixed(d).replace(".",",");
@@ -203,6 +207,7 @@ function ringSVG(){
   const D=dof(S.set);let h=`<rect x="${x(D.near)}" y="10" width="${Math.max(2,x(D.far)-x(D.near))}" height="12" rx="6" fill="var(--line)"/>`;
   lens().marks.forEach(d=>{const X=x(d);h+=`<line x1="${X}" x2="${X}" y1="28" y2="40" stroke="var(--ink)" stroke-width="1.5"/><text x="${X}" y="60" text-anchor="middle" font-family="Barlow Semi Condensed" font-weight="600" font-size="16" fill="var(--ink)">${d===Infinity?"∞":String(d).replace(".",",")}</text>`});
   for(let i=0;i<=40;i++){const X=pad+(W-2*pad)*i/40;h+=`<line x1="${X}" x2="${X}" y1="28" y2="33" stroke="var(--mute)" stroke-width="1"/>`}
+  const Q=x(S.set>=50?Infinity:S.set);h+=`<rect x="${Q-2}" y="24" width="4" height="22" rx="2" fill="var(--ink)"/>`;
   const X=x(Math.min(S.meas,1e9));h+=`<path d="M${X-7} 2 L${X+7} 2 L${X} 14 Z" fill="var(--acc)"/><line x1="${X}" x2="${X}" y1="12" y2="40" stroke="var(--acc)" stroke-width="2.5"/>`;
   s.innerHTML=h;
 }
@@ -229,26 +234,39 @@ function drawScene(){const w=scene.width=1200,h=scene.height=900,g=scene.getCont
   g.restore();g.restore();}
 drawScene();
 function source(){if(video&&video.readyState>=2)return video;return srcImg||scene}
+const sp=$("sp"),sctx=sp.getContext("2d");
+let track=null,afOn=false;
+const ZOOMS=[1,2,4,8];
+// Bolex blur circle on film (mm) for the subject at S.meas with the ring at S.set
+function cocFilm(){const f=lens().f,s=S.set>=50?1e9:S.set*1000,d=S.meas*1000;return f*f*Math.abs(s-d)/(S.N*d*Math.max(s-f,1))}
 function render(){
   const r=cv.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);
-  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  if(!W||!H){if(video)raf=requestAnimationFrame(render);return}
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;sp.width=W;sp.height=H}
+  if(track&&afOn){const fd=track.getSettings().focusDistance;if(fd>0&&Math.abs(fd-S.meas)>0.01){S.meas=Math.max(lens().min,fd);update()}}
   const s=source(),sw=s.videoWidth||s.naturalWidth||s.width,sh=s.videoHeight||s.naturalHeight||s.height;
-  let sc=Math.max(W/sw,H/sh);if(S.loupe)sc*=4;const dw=sw*sc,dh=sh*sc,ox=(W-dw)/2,oy=(H-dh)/2;
+  const Z=ZOOMS[S.loupe|0]||1;
+  const sc=Math.max(W/sw,H/sh)*Z,dw=sw*sc,dh=sh*sc,ox=(W-dw)/2,oy=(H-dh)/2;
   ctx.clearRect(0,0,W,H);ctx.drawImage(s,ox,oy,dw,dh);
-  if(S.peak)peaking(W,H);
-  const cx=W/2,cy=H/2,R=Math.min(W,H)*0.16;
-  if(!S.loupe){
-    // frame lines of the cine lens on the phone's view
-    const fw=Math.tan(Math.atan(cam().w/2/lens().f))/Math.tan(PHONE_HFOV/2),bw=Math.min(W*0.98,W*fw),bh=bw*0.73;
-    ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.5*dpr;ctx.setLineDash([10*dpr,6*dpr]);ctx.strokeRect(cx-bw/2,cy-bh/2,bw,bh);ctx.setLineDash([]);
-    ctx.fillStyle="rgba(255,255,255,.9)";ctx.font=`600 ${13*dpr}px Inter`;ctx.fillText(`${lens().f}mm`,cx-bw/2+6*dpr,cy-bh/2+18*dpr);
-    // split image: top half shifted by focus error
-    const e=err(),dx=Math.max(-1,Math.min(1,e/3))*R*0.7;
-    ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,Math.PI,0);ctx.closePath();ctx.clip();ctx.drawImage(s,ox+dx,oy,dw,dh);ctx.restore();
-    ctx.save();ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI);ctx.closePath();ctx.clip();ctx.drawImage(s,ox-dx,oy,dw,dh);ctx.restore();
-    const ok=Math.abs(e)<1;ctx.strokeStyle=ok?"#fff":"#ff4b33";ctx.lineWidth=2*dpr;
-    ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.stroke();
-  }else{ctx.strokeStyle="#fff";ctx.lineWidth=1.5*dpr;ctx.beginPath();ctx.moveTo(cx-14*dpr,cy);ctx.lineTo(cx+14*dpr,cy);ctx.moveTo(cx,cy-14*dpr);ctx.lineTo(cx,cy+14*dpr);ctx.stroke()}
+  // ground glass: blur the whole frame by the Bolex circle of confusion, scaled to the frame on screen
+  const fw=Math.tan(Math.atan(cam().w/2/lens().f))/Math.tan(PHONE_HFOV/2);
+  const frameCss=r.width*fw*Z, blurPx=Math.min(28,cocFilm()/cam().w*frameCss*0.6);
+  cv.style.filter=blurPx>0.25?`blur(${blurPx.toFixed(1)}px)`:"none";
+  sctx.clearRect(0,0,W,H);
+  const cx=W/2,cy=H/2,R=Math.min(W,H)*0.17,e=err(),ok=Math.abs(e)<1;
+  // frame lines of the cine lens
+  const bw=W*fw*Z,bh=bw*0.73;
+  if(bw<W*1.6){sctx.strokeStyle="rgba(255,255,255,.85)";sctx.lineWidth=1.5*dpr;sctx.setLineDash([10*dpr,6*dpr]);sctx.strokeRect(cx-bw/2,cy-bh/2,bw,bh);sctx.setLineDash([]);
+    sctx.fillStyle="rgba(255,255,255,.9)";sctx.font=`600 ${13*dpr}px Inter`;sctx.fillText(`${lens().f}mm`,Math.max(6*dpr,cx-bw/2+6*dpr),Math.max(18*dpr,cy-bh/2+18*dpr))}
+  // split image: halves offset by the focus error, like the X-700 prism. Works at every zoom.
+  const dx=Math.max(-1,Math.min(1,e/3))*R*0.75;
+  sctx.save();sctx.beginPath();sctx.arc(cx,cy,R,Math.PI,0);sctx.closePath();sctx.clip();sctx.drawImage(s,ox+dx,oy,dw,dh);sctx.restore();
+  sctx.save();sctx.beginPath();sctx.arc(cx,cy,R,0,Math.PI);sctx.closePath();sctx.clip();sctx.drawImage(s,ox-dx,oy,dw,dh);sctx.restore();
+  // microprism-like collar
+  sctx.lineWidth=R*0.16;sctx.strokeStyle=ok?"rgba(255,255,255,.18)":"rgba(0,0,0,.35)";sctx.beginPath();sctx.arc(cx,cy,R*1.09,0,Math.PI*2);sctx.stroke();
+  sctx.strokeStyle=ok?"#fff":"#ff4b33";sctx.lineWidth=2*dpr;
+  sctx.beginPath();sctx.arc(cx,cy,R,0,Math.PI*2);sctx.stroke();sctx.beginPath();sctx.moveTo(cx-R,cy);sctx.lineTo(cx+R,cy);sctx.stroke();
+  if(S.peak&&ok)peaking(W,H);
   if(video)raf=requestAnimationFrame(render);
 }
 function peaking(W,H){const sw=Math.min(320,W),sh=Math.round(sw*H/W),t=document.createElement("canvas");t.width=sw;t.height=sh;
@@ -258,7 +276,7 @@ function peaking(W,H){const sw=Math.min(320,W),sh=Math.round(sw*H/W),t=document.
   for(let y=1;y<sh-1;y++)for(let x=1;x<sw-1;x++){const i=y*sw+x;
     const gx=L[i+1]-L[i-1]+.5*(L[i-sw+1]-L[i-sw-1]+L[i+sw+1]-L[i+sw-1]),gy=L[i+sw]-L[i-sw]+.5*(L[i+sw-1]-L[i-sw-1]+L[i+sw+1]-L[i-sw+1]);
     if(gx*gx+gy*gy>5200){q[i*4]=255;q[i*4+1]=60;q[i*4+2]=40;q[i*4+3]=255}}
-  g.putImageData(o,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(t,0,0,W,H);ctx.imageSmoothingEnabled=true}
+  g.putImageData(o,0,0);sctx.imageSmoothingEnabled=false;sctx.drawImage(t,0,0,W,H);sctx.imageSmoothingEnabled=true}
 // focus error in units of half the depth of field (in 1/d space)
 function err(){const D=dof(S.set),tol=(1/D.near-(D.far===Infinity?0:1/D.far))/2;return (1/S.set-1/S.meas)/tol}
 // ---------- light ----------
@@ -295,7 +313,7 @@ function update(){
   $("used").max=C.ft;$("used").value=usedF;$("usedv").textContent=usedF+" pés";$("rtot").textContent=`${C.ft} pés · ${C.ft*C.fpf} quadros`;
   $("rem").textContent=`${Math.floor(remS/60)}:${String(Math.round(remS%60)).padStart(2,"0")}`;$("rbar").style.width=(100*(C.ft-usedF)/C.ft)+"%";
   $("log").innerHTML=S.log.map((r,i)=>`<tr><td>${i+1}${r.ex?"*":""}</td><td>${r.l}</td><td class="n">${r.d}</td><td class="n">${r.n}</td><td class="n">${r.fps}</td></tr>`).join("");
-  $("b-loupe").classList.toggle("on",S.loupe);$("b-peak").classList.toggle("on",S.peak);
+  $("b-loupe").textContent=`Lupa ${ZOOMS[S.loupe|0]||1}×`;$("b-loupe").classList.toggle("on",(S.loupe|0)>0);$("b-peak").classList.toggle("on",S.peak);
   ringSVG();if(!video)render();save();
 }
 // ---------- events ----------
@@ -319,17 +337,23 @@ $("b-use").onclick=()=>{const X=exposure().N,st=stopsFor();S.N=st.reduce((a,b)=>
 $("used").oninput=e=>{S.used=+e.target.value;update()};
 $("b-new").onclick=()=>{S.used=0;update()};
 $("b-log").onclick=()=>{S.log=S.log.filter(r=>!r.ex);S.log.push({l:lens().f+"mm",d:S.set>=50?"∞":fmt(S.set,1)+" m",n:fN(S.N),fps:S.fps});update()};
-$("b-loupe").onclick=()=>{S.loupe=!S.loupe;update()};
+$("b-loupe").onclick=()=>{S.loupe=((S.loupe|0)+1)%ZOOMS.length;update()};
 $("b-peak").onclick=()=>{S.peak=!S.peak;update()};
 $("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{srcImg=im;stopVideo();render()};im.src=URL.createObjectURL(f)};
-function stopVideo(){if(video){video.srcObject&&video.srcObject.getTracks().forEach(t=>t.stop());video=null;cancelAnimationFrame(raf);$("b-live").classList.remove("on")}}
+function stopVideo(){track=null;afOn=false;$("af").style.display="none";if(video){video.srcObject&&video.srcObject.getTracks().forEach(t=>t.stop());video=null;cancelAnimationFrame(raf);$("b-live").classList.remove("on")}}
 $("b-live").onclick=async()=>{if(video){stopVideo();render();return}
-  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:3840},height:{ideal:2160}},audio:false});
+    track=st.getVideoTracks()[0];try{const c=track.getCapabilities?track.getCapabilities():{};if(c.focusDistance){await track.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{});afOn=true;$("af").textContent="Distância do autofoco";$("af").style.display="block"}}catch(e){}
     video=document.createElement("video");video.playsInline=true;video.muted=true;video.srcObject=st;await video.play();$("b-live").classList.add("on");render()}
   catch(err){$("hint").textContent="Câmera ao vivo bloqueada aqui. Use o botão Foto, ou abra o arquivo direto no Safari."}};
 document.querySelector("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
   document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));update()};
+{const rb=$("ringbox");let drag=false;
+  const setFromX=ev=>{const r=rb.getBoundingClientRect(),pad=28,t=Math.max(0,Math.min(1,(ev.clientX-r.left-pad)/(r.width-2*pad)));S.set=t>=0.995?60:lens().min/(1-t);update()};
+  rb.addEventListener("pointerdown",ev=>{drag=true;rb.setPointerCapture(ev.pointerId);setFromX(ev)});
+  rb.addEventListener("pointermove",ev=>{if(drag)setFromX(ev)});
+  rb.addEventListener("pointerup",()=>{drag=false});rb.addEventListener("pointercancel",()=>{drag=false});}
 const ro=new ResizeObserver(()=>{ringSVG();if(!video)render()});ro.observe(document.querySelector(".app"));
 update();
 }
