@@ -43,6 +43,10 @@ h1{font:700 28px/1.05 "Barlow Semi Condensed",sans-serif;letter-spacing:-.01em;m
 .big{font:700 clamp(44px,13vw,60px)/1 "Barlow Semi Condensed",sans-serif;letter-spacing:-.02em;white-space:nowrap}
 .big small{font-size:.45em;font-weight:600;color:var(--mute);margin-left:4px}
 .status{text-align:right;font-weight:600}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:600 15px Inter,sans-serif;min-width:48px;min-height:40px;border:0;background:transparent;color:var(--mute);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
 .status.bad{color:var(--acc)}
 .hint{color:var(--mute);font-size:15px;margin:0 0 10px}
 .ring{position:relative;height:74px;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
@@ -104,12 +108,12 @@ nav button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(
         <button class="pill" id="b-live">Ao vivo</button>
       </div>
     </div>
-    <div class="read"><div class="big eng" id="dist">2,37<small>m</small></div><div class="status" id="st">No foco</div></div>
+    <div class="read"><div class="big eng" id="dist">2,37<small>m</small></div><div class="side"><div class="seg" role="group" aria-label="Unidade da lente"><button id="um">m</button><button id="uft">ft</button></div><div class="status" id="st">No foco</div></div></div>
     <p class="hint" id="hint">Gire para entre 2 e 3, um terço depois do 2</p>
     <div class="ring" id="ringbox"><svg id="ring"></svg></div>
     <p class="note" style="margin:-6px 0 12px">Arraste na escala para girar o anel. A linha vermelha é o assunto.</p>
     <div class="card">
-      <div class="row"><span class="lab">Distância medida (simula o LiDAR)</span><span class="val" id="mv">2,37 m</span></div>
+      <div class="row"><span class="lab">Distância do assunto (no app nativo vem do LiDAR)</span><span class="val" id="mv">2,37 m</span></div>
       <input type="range" id="meas" min="0" max="1000" aria-label="Distância medida">
       <div class="row"><span class="lab">Marcado no anel da lente</span><span class="val" id="sv">2,00 m</span></div>
       <input type="range" id="set" min="0" max="1000" aria-label="Distância marcada no anel">
@@ -167,12 +171,12 @@ nav button.on{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(
 {
 const CAMS={
   h16:{name:"Bolex H16",w:10.26,c:0.025,shut:190,ft:100,fpf:40,fps:[12,16,18,24,32,48,64],
-    lenses:[{f:16,max:1.8,min:0.4,marks:[0.4,0.5,0.7,1,1.5,2,3,5,Infinity]},
-            {f:25,max:1.4,min:0.45,marks:[0.45,0.6,0.8,1,1.2,1.5,2,3,5,10,Infinity]},
-            {f:75,max:1.9,min:1.5,marks:[1.5,2,2.5,3,4,5,7,10,20,Infinity]}]},
+    lenses:[{f:16,max:1.8,min:0.4,marks:[0.4,0.5,0.7,1,1.5,2,3,5,Infinity],ft:[1.5,2,3,4,6,10,20,Infinity]},
+            {f:25,max:1.4,min:0.45,marks:[0.45,0.6,0.8,1,1.2,1.5,2,3,5,10,Infinity],ft:[1.5,2,2.5,3,4,6,10,20,Infinity]},
+            {f:75,max:1.9,min:1.5,marks:[1.5,2,2.5,3,4,5,7,10,20,Infinity],ft:[5,6,8,10,15,25,50,Infinity]}]},
   s8:{name:"Super 8",w:5.79,c:0.013,shut:150,ft:50,fpf:72,fps:[18,24],
-    lenses:[{f:8,max:1.8,min:1,marks:[1,1.5,2,3,5,Infinity]},{f:13,max:1.8,min:1,marks:[1,1.5,2,3,5,10,Infinity]},
-            {f:25,max:1.8,min:1.2,marks:[1.2,1.5,2,3,5,10,Infinity]},{f:40,max:1.8,min:1.5,marks:[1.5,2,3,5,10,Infinity]}]}};
+    lenses:[{f:8,max:1.8,min:1,marks:[1,1.5,2,3,5,Infinity],ft:[3.5,5,7,10,20,Infinity]},{f:13,max:1.8,min:1,marks:[1,1.5,2,3,5,10,Infinity],ft:[3.5,5,7,10,20,Infinity]},
+            {f:25,max:1.8,min:1.2,marks:[1.2,1.5,2,3,5,10,Infinity],ft:[4,5,7,10,20,Infinity]},{f:40,max:1.8,min:1.5,marks:[1.5,2,3,5,10,Infinity],ft:[5,7,10,20,50,Infinity]}]}};
 const FILMS=[{n:"Vision3 50D",D:50,T:12},{n:"Vision3 250D",D:250,T:64},{n:"Vision3 200T",D:125,T:200},{n:"Vision3 500T",D:320,T:500},{n:"Ektachrome 100D",D:100,T:25},{n:"Tri-X",D:200,T:160},{n:"Double-X",D:250,T:200}];
 const STOPS=[1.4,1.8,1.9,2,2.8,4,5.6,8,11,16,22];
 const FULL=[1.4,2,2.8,4,5.6,8,11,16,22];
@@ -186,6 +190,13 @@ const cam=()=>CAMS[S.cam], lens=()=>cam().lenses[Math.min(S.lens,cam().lenses.le
 const fmt=(x,d=2)=>x===Infinity?"∞":x.toFixed(d).replace(".",",");
 const fN=n=>"f/"+(Math.round(n*10)/10).toString();
 const shut=()=>S.shut||cam().shut;
+const FT=0.3048;
+const unit=()=>((S.units||{})[S.cam+S.lens])||"m";
+const uv=dm=>unit()==="ft"?dm/FT:dm;
+const num=(v,d)=>{const r=(Math.round(v*10**d)/10**d);return String(r).replace(".",",")};
+const fmtD=(dm,lead)=>{if(dm===Infinity||dm>=50)return "∞";const v=uv(dm);return num(v,unit()==="ft"?(v<10?1:0):(v<10?2:1))+(lead===false?"":" "+unit())};
+const marksM=()=>unit()==="ft"?lens().ft.map(x=>x*FT):lens().marks;
+const marksL=()=>unit()==="ft"?lens().ft:lens().marks;
 // slider mapping: position in 1/d space, from lens minimum to ∞
 const toPos=d=>{const m=lens().min;return Math.round(1000*(1-m/Math.max(d,m)))};
 const fromPos=p=>{const m=lens().min;const t=p/1000;return t>=0.999?60:m/(1-t)};
@@ -205,19 +216,19 @@ function ringSVG(){
   const s=$("ring"),W=s.clientWidth,H=s.clientHeight,m=lens().min,pad=28;
   const x=d=>pad+(W-2*pad)*(d===Infinity?1:1-m/d);
   const D=dof(S.set);let h=`<rect x="${x(D.near)}" y="10" width="${Math.max(2,x(D.far)-x(D.near))}" height="12" rx="6" fill="var(--line)"/>`;
-  lens().marks.forEach(d=>{const X=x(d);h+=`<line x1="${X}" x2="${X}" y1="28" y2="40" stroke="var(--ink)" stroke-width="1.5"/><text x="${X}" y="60" text-anchor="middle" font-family="Barlow Semi Condensed" font-weight="600" font-size="16" fill="var(--ink)">${d===Infinity?"∞":String(d).replace(".",",")}</text>`});
+  const ML=marksL();marksM().forEach((d,i)=>{const X=x(d);h+=`<line x1="${X}" x2="${X}" y1="28" y2="40" stroke="var(--ink)" stroke-width="1.5"/><text x="${X}" y="60" text-anchor="middle" font-family="Barlow Semi Condensed" font-weight="600" font-size="16" fill="var(--ink)">${ML[i]===Infinity?"∞":String(ML[i]).replace(".",",")}</text>`});
   for(let i=0;i<=40;i++){const X=pad+(W-2*pad)*i/40;h+=`<line x1="${X}" x2="${X}" y1="28" y2="33" stroke="var(--mute)" stroke-width="1"/>`}
   const Q=x(S.set>=50?Infinity:S.set);h+=`<rect x="${Q-2}" y="24" width="4" height="22" rx="2" fill="var(--ink)"/>`;
   const X=x(Math.min(S.meas,1e9));h+=`<path d="M${X-7} 2 L${X+7} 2 L${X} 14 Z" fill="var(--acc)"/><line x1="${X}" x2="${X}" y1="12" y2="40" stroke="var(--acc)" stroke-width="2.5"/>`;
   s.innerHTML=h;
 }
-function hintText(d){const mk=lens().marks;if(d>=mk[mk.length-2]*1.6)return "Gire até o ∞ (infinito)";
+function hintText(d){const mk=marksM(),ml=marksL();if(d>=mk[mk.length-2]*1.6)return "Gire até o ∞ (infinito)";
   for(let i=0;i<mk.length-1;i++){const a=mk[i],b=mk[i+1];if(d>=a&&d<=b){
-    const t=(1/a-1/d)/(1/a-1/b);const A=fmt(a,a%1?1:0),B=b===Infinity?"∞":fmt(b,b%1?1:0);
+    const t=(1/a-1/d)/(1/a-1/b);const A=String(ml[i]).replace(".",","),B=b===Infinity?"∞":String(ml[i+1]).replace(".",",");
     if(t<.12)return `Gire para o ${A}`; if(t>.88)return `Gire para o ${B}`;
     const fr=t<.42?"um terço depois do":t<.58?"no meio, depois do":"dois terços depois do";
     return `Gire para entre ${A} e ${B}, ${fr} ${A}`}}
-  return `Mais perto que o mínimo da lente (${fmt(mk[0],1)} m)`}
+  return `Mais perto que o mínimo da lente (${fmtD(mk[0])})`}
 // ---------- viewfinder ----------
 const cv=$("cv"),ctx=cv.getContext("2d",{willReadFrequently:true});
 let srcImg=null,video=null,raf=0;
@@ -285,16 +296,16 @@ function exposure(){const t=(shut()/360)/S.fps,f=FILMS[S.film],EI=S.src==="D"?f.
 // ---------- update ----------
 function update(){
   const D=dof(S.set),e=err();
-  $("dist").innerHTML=`${fmt(S.meas,S.meas<10?2:1)}<small>m</small>`;
-  $("mv").textContent=fmt(S.meas)+" m";$("sv").textContent=S.set>=50?"∞":fmt(S.set)+" m";
+  $("dist").innerHTML=`${fmtD(S.meas,false)}<small>${unit()}</small>`;$("um").classList.toggle("on",unit()==="m");$("uft").classList.toggle("on",unit()==="ft");
+  $("mv").textContent=fmtD(S.meas);$("sv").textContent=fmtD(S.set);
   $("meas").value=toPos(S.meas);$("set").value=toPos(S.set);
   const st=$("st");st.className="status"+(Math.abs(e)<1?"":" bad");
   st.textContent=Math.abs(e)<1?"No foco":e>0?"Anel perto demais":"Anel longe demais";
   $("hint").textContent=hintText(S.meas);
   $("stops").innerHTML=stopsFor().map(n=>`<button data-n="${n}" class="${n===S.N?"on":""}${Math.abs(Math.log2(n*n/exposure().N**2))<.5?" rec":""}">${fN(n)}</button>`).join("");
-  $("dofv").textContent=`${fmt(D.near)} – ${D.far===Infinity?"∞":fmt(D.far)+" m"}`;
-  $("dofnote").textContent=D.far===Infinity?"Zona nítida até o infinito":`Zona nítida ${fmt(D.far-D.near)} m`;
-  $("hypv").textContent=`Hiperfocal ${fmt(D.H,1)} m`;
+  $("dofv").textContent=`${fmtD(D.near,false)} – ${fmtD(D.far)}`;
+  $("dofnote").textContent=D.far===Infinity?"Zona nítida até o infinito":`Zona nítida ${fmtD(D.far-D.near)}`;
+  $("hypv").textContent=`Hiperfocal ${fmtD(D.H)}`;
   const sc=d=>Math.min(100,100*(1-lens().min/Math.max(d,lens().min)));
   $("dofi").style.left=sc(D.near)+"%";$("dofi").style.width=Math.max(1,(D.far===Infinity?100:sc(D.far))-sc(D.near))+"%";$("dofb").style.left=sc(S.meas)+"%";
   // light
@@ -325,6 +336,8 @@ $("film").onchange=e=>{S.film=+e.target.value;update()};
 $("fps").onchange=e=>{S.fps=+e.target.value;update()};
 $("meas").oninput=e=>{S.meas=fromPos(+e.target.value);update()};
 $("set").oninput=e=>{S.set=fromPos(+e.target.value);update()};
+const setU=u=>{S.units=Object.assign({},S.units,{[S.cam+S.lens]:u});update()};
+$("um").onclick=()=>setU("m");$("uft").onclick=()=>setU("ft");
 $("b-match").onclick=()=>{S.set=S.meas;update()};
 $("b-hyper").onclick=()=>{S.set=Math.max(lens().min,dof(S.set).H);update()};
 $("stops").onclick=e=>{const b=e.target.closest("button");if(b){S.N=+b.dataset.n;update()}};
@@ -336,7 +349,7 @@ $("cal").onchange=e=>{S.cal=Math.max(-3,Math.min(3,+e.target.value||0));update()
 $("b-use").onclick=()=>{const X=exposure().N,st=stopsFor();S.N=st.reduce((a,b)=>Math.abs(Math.log2(b/X))<Math.abs(Math.log2(a/X))?b:a);update()};
 $("used").oninput=e=>{S.used=+e.target.value;update()};
 $("b-new").onclick=()=>{S.used=0;update()};
-$("b-log").onclick=()=>{S.log=S.log.filter(r=>!r.ex);S.log.push({l:lens().f+"mm",d:S.set>=50?"∞":fmt(S.set,1)+" m",n:fN(S.N),fps:S.fps});update()};
+$("b-log").onclick=()=>{S.log=S.log.filter(r=>!r.ex);S.log.push({l:lens().f+"mm",d:fmtD(S.set),n:fN(S.N),fps:S.fps});update()};
 $("b-loupe").onclick=()=>{S.loupe=((S.loupe|0)+1)%ZOOMS.length;update()};
 $("b-peak").onclick=()=>{S.peak=!S.peak;update()};
 $("photo").onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{srcImg=im;stopVideo();render()};im.src=URL.createObjectURL(f)};
